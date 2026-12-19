@@ -121,9 +121,9 @@ Os nomes livres ficam salvos no `validos.txt`, na pasta do app. **Abrir arquivo*
 O Discord limita **muito** quantas checagens dá para fazer sem conta. Às vezes libera só uma checagem a cada poucos minutos, e cada limite seguido faz ele pedir uma espera maior (de segundos até mais de 30 minutos).
 
 - Quando o Discord pede para esperar, o **Alvo atual** mostra uma contagem regressiva (ex.: **⏳ 18:51**) e o app **continua sozinho** quando ela acaba.
-- **Velocidade automática:** a cada limite, o app dobra o intervalo entre as checagens (30 s, 1 min, 2 min... até 10 min). Depois de 5 checagens seguidas sem limite, ele volta a acelerar aos poucos até o intervalo que você escolheu. Assim ele para de bater no limite e o Discord não aumenta o castigo.
+- **Ritmo seguro:** o padrão é 1 checagem a cada 30 segundos. A cada limite, o app dobra o intervalo (1 min, 2 min... até 10 min) e **salva esse ritmo**, então nas próximas buscas ele já começa devagar e não bate no limite de novo. Depois de 10 checagens seguidas sem limite, ele acelera só um pouco e testa. Assim o Discord não aumenta o castigo.
 - Se o Discord pedir **captcha**, a busca pausa sozinha. Espere uns minutos e clique em **Continuar**.
-- Não fique parando e iniciando a busca: cada tentativa conta para o limite.
+- A espera que o Discord pediu fica salva. Se você parar, iniciar de novo ou até fechar o app, ele continua a contagem e **não faz nenhuma checagem antes da hora**.
 
 > Por isso o Discord Sniper é lento: ele foi feito para **deixar rodando em segundo plano** e avisar (notificação, som ou webhook) quando achar um nome. Como as checagens são poucas, faça cada uma valer: **5 ou 6 letras pronunciáveis** ou uma **lista TXT** só com nomes que você quer. Nomes de 2 a 4 letras quase sempre estão em uso.
 
@@ -134,7 +134,7 @@ O Discord limita **muito** quantas checagens dá para fazer sem conta. Às vezes
 ![Configurações](docs/screenshot-settings.png)
 
 - **Idioma:** português ou inglês (reinicia o app).
-- **Intervalo entre checagens:** de 1 a 30 segundos. É a velocidade normal; quando o Discord limita, o app usa um intervalo maior sozinho.
+- **Intervalo entre checagens:** de 1 a 120 segundos (padrão 30). É a velocidade mais rápida que o app usa; quando o Discord limita, ele usa um intervalo maior sozinho.
 - **Som** e **notificação do Windows** quando achar um nome.
 - **Procurar nova versão** ao abrir o app.
 - **Webhook do Discord:** recebe uma mensagem no seu servidor sempre que achar um nome.

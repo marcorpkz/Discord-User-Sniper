@@ -56,7 +56,7 @@ def font(size, weight="normal"):
 # ================= APP =================
 
 APP_NAME = "Discord Sniper 45s"
-APP_VERSION = "1.0.2"
+APP_VERSION = "1.0.3"
 APP_ID = "45s.DiscordSniper"
 
 # Repositório usado para procurar novas versões (Releases do GitHub)
@@ -109,15 +109,16 @@ MIN_LENGTH = 2
 MAX_LENGTH = 32
 
 MIN_DELAY = 1.0
-MAX_DELAY = 30.0
+MAX_DELAY = 120.0
 
-# Velocidade automática: depois de um rate limit, o intervalo entre checagens
-# dobra (mínimo AUTO_SLOW_MIN, máximo AUTO_SLOW_MAX segundos); depois de
-# AUTO_SPEEDUP_AFTER checagens seguidas sem limite, ele volta a diminuir aos poucos.
-AUTO_SLOW_MIN = 30
+# Ritmo seguro: depois de um rate limit, o intervalo entre checagens dobra
+# (mínimo AUTO_SLOW_MIN, máximo AUTO_SLOW_MAX segundos) e fica salvo, para não
+# bater no limite de novo. Depois de AUTO_SPEEDUP_AFTER checagens seguidas sem
+# limite, ele acelera só um pouco (AUTO_SPEEDUP_FACTOR) e testa de novo.
+AUTO_SLOW_MIN = 60
 AUTO_SLOW_MAX = 600
-AUTO_SPEEDUP_AFTER = 5
-AUTO_SPEEDUP_FACTOR = 0.7
+AUTO_SPEEDUP_AFTER = 10
+AUTO_SPEEDUP_FACTOR = 0.85
 
 # Espera depois de um rate limit quando o Discord não diz quanto tempo (segundos)
 DEFAULT_RATE_WAIT = 30
@@ -629,7 +630,7 @@ STRINGS = {
         "blocked_msg": "Blocked: {u} - {r}",
         "rate_wait_live": "Discord limit - next check in {t}. Keep the app open, it continues by itself",
         "waiting_tag": "WAITING",
-        "auto_wait_live": "Auto speed (Discord is limiting): next check in {t}. Keep the app open",
+        "auto_wait_live": "Safe pace (so Discord doesn't limit): next check in {t}. Keep the app open",
         "pace_normal": "Discord stopped limiting - back to your normal speed",
         "captcha_msg": "Discord asked for a captcha - search paused. Wait a few minutes, raise the delay and resume",
         "exhausted": "Every possible name for these settings was already checked - try another setting",
@@ -646,7 +647,7 @@ STRINGS = {
         "language": "LANGUAGE",
         "delay": "DELAY BETWEEN CHECKS",
         "delay_value": "{s} s",
-        "delay_hint": "Discord limits checks a lot. If it does, the app slows down by itself (up to 1 check every 10 min) and speeds up again later.",
+        "delay_hint": "Discord limits checks a lot. When it does, the app learns a safe pace (up to 1 check every 10 min), saves it, and only speeds up slowly. It also respects Discord's wait if you stop or close the app.",
         "sound": "Play a sound when a name is found",
         "notify": "Windows notification when a name is found",
         "toast_title": "Username available!",
@@ -831,7 +832,7 @@ STRINGS = {
         "blocked_msg": "Bloqueado: {u} - {r}",
         "rate_wait_live": "Limite do Discord - próxima checagem em {t}. Deixe o app aberto, ele continua sozinho",
         "waiting_tag": "AGUARDANDO",
-        "auto_wait_live": "Velocidade automática (o Discord está limitando): próxima checagem em {t}. Deixe o app aberto",
+        "auto_wait_live": "Ritmo seguro (pro Discord não limitar): próxima checagem em {t}. Deixe o app aberto",
         "pace_normal": "O Discord parou de limitar - voltou para a velocidade normal",
         "captcha_msg": "O Discord pediu captcha - busca pausada. Espere uns minutos, aumente o intervalo e continue",
         "exhausted": "Todos os nomes possíveis com essas configurações já foram checados - tente outra configuração",
@@ -848,7 +849,7 @@ STRINGS = {
         "language": "IDIOMA",
         "delay": "INTERVALO ENTRE CHECAGENS",
         "delay_value": "{s} s",
-        "delay_hint": "O Discord limita bastante. Quando ele limitar, o app diminui a velocidade sozinho (até 1 checagem a cada 10 min) e volta a acelerar depois.",
+        "delay_hint": "O Discord limita bastante. Quando ele limita, o app aprende um ritmo seguro (até 1 checagem a cada 10 min), salva e só acelera devagar. Ele também respeita a espera do Discord se você parar ou fechar o app.",
         "sound": "Tocar um som quando achar um nome",
         "notify": "Notificação do Windows quando achar um nome",
         "toast_title": "Username disponível!",
@@ -887,8 +888,12 @@ def system_language():
 
 DEFAULT_CONFIG = {
     "language": system_language(),
-    "delay": 5.0,
+    "delay": 30.0,
     "sound": True,
+    # Ritmo seguro aprendido com os limites do Discord (0 = ainda não aprendeu)
+    "safe_delay": 0.0,
+    # Até quando o Discord pediu para esperar (time.time()); vale entre aberturas
+    "limit_until": 0.0,
     "webhook_url": "",
     "source": "random",
     "length": DEFAULT_LENGTH,
@@ -934,6 +939,8 @@ def load_config():
     if loaded["charset"] not in CHARSET_MODES:
         loaded["charset"] = DEFAULT_CHARSET
     loaded["delay"] = min(max(loaded["delay"], MIN_DELAY), MAX_DELAY)
+    loaded["safe_delay"] = min(max(loaded["safe_delay"], 0.0), float(AUTO_SLOW_MAX))
+    loaded["limit_until"] = min(max(loaded["limit_until"], 0.0), time.time() + MAX_RATE_WAIT)
     loaded["length"] = min(max(loaded["length"], MIN_LENGTH), MAX_LENGTH)
     loaded["pattern"] = loaded["pattern"][:MAX_LENGTH]
     if loaded["word_lang"] not in WORD_LANGS:
@@ -1037,11 +1044,15 @@ CHECK_URL = "https://discord.com/api/v9/unique-username/username-attempt-unauthe
 
 
 class AutoPace:
-    """Intervalo entre checagens que se ajusta sozinho ao limite do Discord."""
+    """Intervalo entre checagens que aprende o ritmo que o Discord aceita.
 
-    def __init__(self, base):
+    Começa no ritmo seguro salvo (se for maior que o escolhido). Cada limite
+    dobra o intervalo; muitas checagens seguidas sem limite aceleram só um pouco.
+    """
+
+    def __init__(self, base, learned=0.0):
         self.base = base
-        self.delay = base
+        self.delay = max(base, learned)
         self.ok_streak = 0
 
     @property
@@ -1064,7 +1075,7 @@ class AutoPace:
         self.ok_streak = 0
         new_delay = self.delay * AUTO_SPEEDUP_FACTOR
         # Perto do normal: volta direto para o intervalo escolhido
-        self.delay = self.base if new_delay < self.base * 1.5 else new_delay
+        self.delay = self.base if new_delay < self.base * 1.2 else round(new_delay, 1)
         return self.delay
 
 
@@ -1101,12 +1112,22 @@ def search_worker(name_factory=None, usernames_to_check=None, skip_names=()):
     txt_mode = usernames_to_check is not None
     username_iterator = iter(usernames_to_check) if txt_mode else None
     retry_username = None
-    pace = AutoPace(config["delay"])
+    pace = AutoPace(config["delay"], config["safe_delay"])
 
     # Nomes já testados nesta sessão (e os já salvos) não são sorteados de novo
     seen = set(skip_names)
 
     try:
+        # Se o Discord pediu para esperar (mesmo antes de parar ou fechar o app),
+        # espera sem checar nada: checar antes da hora aumenta a espera.
+        left = int(config["limit_until"] - time.time()) + 1
+        if left > 1:
+            events.put(("resume_wait", left))
+            for _ in range(left):
+                pause_event.wait()
+                if stop_event.wait(1):
+                    break
+
         while not stop_event.is_set():
 
             pause_event.wait()
@@ -1150,6 +1171,11 @@ def search_worker(name_factory=None, usernames_to_check=None, skip_names=()):
                             break
                         pause_event.wait()
                         if stop_event.wait(1):
+                            break
+                    # Depois da espera pedida, ainda respeita o ritmo seguro
+                    if not stop_event.is_set():
+                        events.put(("auto_wait", pace.delay))
+                        if stop_event.wait(pace.delay):
                             break
                     continue
 
@@ -3299,6 +3325,13 @@ def update_dashboard():
             feed_add("RATE_LIMIT", event[1])
             rate_wait_until = time.time() + event[2]
             wait_kind = "rate"
+            config["limit_until"] = rate_wait_until
+            save_config()
+
+        elif kind == "resume_wait":
+
+            rate_wait_until = time.time() + event[1]
+            wait_kind = "rate"
 
         elif kind == "auto_wait":
 
@@ -3307,6 +3340,9 @@ def update_dashboard():
 
         elif kind == "pace":
 
+            # Guarda o ritmo seguro para as próximas buscas (e aberturas do app)
+            config["safe_delay"] = event[1] if event[1] > config["delay"] else 0.0
+            save_config()
             if event[1] <= config["delay"]:
                 set_footer(tr("pace_normal"), GREEN)
 
