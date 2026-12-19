@@ -56,7 +56,7 @@ def font(size, weight="normal"):
 # ================= APP =================
 
 APP_NAME = "Discord Sniper 45s"
-APP_VERSION = "1.0.0"
+APP_VERSION = "1.0.1"
 APP_ID = "45s.DiscordSniper"
 
 # Repositório usado para procurar novas versões (Releases do GitHub)
@@ -619,7 +619,8 @@ STRINGS = {
         "resumed": "Search resumed",
         "available_msg": "Available: {u}",
         "blocked_msg": "Blocked: {u} - {r}",
-        "rate_limit_msg": "Discord rate limit - waiting {s} before retrying (it continues by itself)",
+        "rate_wait_live": "Discord limit - next check in {t}. Keep the app open, it continues by itself",
+        "waiting_tag": "WAITING",
         "captcha_msg": "Discord asked for a captcha - search paused. Wait a few minutes, raise the delay and resume",
         "exhausted": "Every possible name for these settings was already checked - try another setting",
         "worker_error": "Worker error: {e}",
@@ -818,7 +819,8 @@ STRINGS = {
         "resumed": "Busca retomada",
         "available_msg": "Disponível: {u}",
         "blocked_msg": "Bloqueado: {u} - {r}",
-        "rate_limit_msg": "Limite do Discord - esperando {s} para tentar de novo (continua sozinho)",
+        "rate_wait_live": "Limite do Discord - próxima checagem em {t}. Deixe o app aberto, ele continua sozinho",
+        "waiting_tag": "AGUARDANDO",
         "captcha_msg": "O Discord pediu captcha - busca pausada. Espere uns minutos, aumente o intervalo e continue",
         "exhausted": "Todos os nomes possíveis com essas configurações já foram checados - tente outra configuração",
         "worker_error": "Erro na busca: {e}",
@@ -951,11 +953,6 @@ LANG = config["language"]
 def tr(key, **kwargs):
     text = STRINGS[LANG].get(key) or STRINGS["en"][key]
     return text.format(**kwargs) if kwargs else text
-
-
-def fmt_wait(seconds):
-    """30 -> "30s", 1622 -> "27 min"."""
-    return f"{seconds}s" if seconds < 120 else f"{round(seconds / 60)} min"
 
 
 def fmt_int(number):
@@ -3168,12 +3165,15 @@ def stop_search():
 pulse_tick = 0
 exhausted = False
 
+# Quando o Discord libera de novo (time.time()); 0 = sem espera
+rate_wait_until = 0
+
 
 def update_dashboard():
 
     global running, paused, ended_at
     global total, taken, censored, blocked, errors, rate_limits, session_found
-    global pulse_tick, exhausted
+    global pulse_tick, exhausted, rate_wait_until
 
     while not events.empty():
 
@@ -3182,6 +3182,7 @@ def update_dashboard():
 
         if kind == "target":
 
+            rate_wait_until = 0
             target_label.configure(text=event[1])
 
         elif kind == "result":
@@ -3239,7 +3240,7 @@ def update_dashboard():
 
             rate_limits += 1
             feed_add("RATE_LIMIT", event[1])
-            set_footer(tr("rate_limit_msg", s=fmt_wait(event[2])), AMBER)
+            rate_wait_until = time.time() + event[2]
 
         elif kind == "captcha":
 
@@ -3284,6 +3285,7 @@ def update_dashboard():
             running = False
             paused = False
             ended_at = time.time()
+            rate_wait_until = 0
 
             start_button.configure(state="normal", fg_color=ACCENT)
             pause_button.configure(state="disabled", text=tr("pause"))
@@ -3345,6 +3347,14 @@ def update_dashboard():
     elif running:
         progress_caption.configure(text=run_caption)
         progress_count.configure(text=tr("paused") if paused else tr("live"))
+
+    # Esperando o limite do Discord: contagem regressiva bem visível
+    if running and not paused and rate_wait_until > time.time():
+        left = int(rate_wait_until - time.time()) + 1
+        countdown = f"{left // 60:02}:{left % 60:02}"
+        target_label.configure(text=f"⏳ {countdown}")
+        progress_count.configure(text=tr("waiting_tag"))
+        set_footer(tr("rate_wait_live", t=countdown), AMBER)
     else:
         source = selected_source()
         if source == "txt":
