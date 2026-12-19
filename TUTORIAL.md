@@ -118,12 +118,14 @@ Os nomes livres ficam salvos no `validos.txt`, na pasta do app. **Abrir arquivo*
 
 ## 9. O limite do Discord
 
-O Discord limita bastante quantas checagens dá para fazer:
+O Discord limita **muito** quantas checagens dá para fazer sem conta. Às vezes libera só uma checagem a cada poucos minutos, e cada limite seguido faz ele pedir uma espera maior (de segundos até mais de 30 minutos).
 
-- Depois de algumas checagens seguidas, ele pode pedir para esperar — às vezes **quase 30 minutos**.
-- O app lê o tempo que o Discord pediu, mostra no rodapé (ex.: *esperando 27 min*) e **continua sozinho** depois. Pode deixar aberto.
-- Se o Discord pedir **captcha**, a busca pausa sozinha. Espere uns minutos, aumente o intervalo nas configurações e clique em **Continuar**.
-- Use um intervalo de **5 segundos ou mais**. Nos testes, com 1,5 segundo, o Discord travou depois de poucas checagens.
+- Quando o Discord pede para esperar, o **Alvo atual** mostra uma contagem regressiva (ex.: **⏳ 18:51**) e o app **continua sozinho** quando ela acaba.
+- **Velocidade automática:** a cada limite, o app dobra o intervalo entre as checagens (30 s, 1 min, 2 min... até 10 min). Depois de 5 checagens seguidas sem limite, ele volta a acelerar aos poucos até o intervalo que você escolheu. Assim ele para de bater no limite e o Discord não aumenta o castigo.
+- Se o Discord pedir **captcha**, a busca pausa sozinha. Espere uns minutos e clique em **Continuar**.
+- Não fique parando e iniciando a busca: cada tentativa conta para o limite.
+
+> Por isso o Discord Sniper é lento: ele foi feito para **deixar rodando em segundo plano** e avisar (notificação, som ou webhook) quando achar um nome. Como as checagens são poucas, faça cada uma valer: **5 ou 6 letras pronunciáveis** ou uma **lista TXT** só com nomes que você quer. Nomes de 2 a 4 letras quase sempre estão em uso.
 
 > O app **nunca** pede login nem token do Discord. Programas que pedem o token da sua conta para "pegar o nome sozinho" podem fazer o Discord banir a conta.
 
@@ -132,7 +134,7 @@ O Discord limita bastante quantas checagens dá para fazer:
 ![Configurações](docs/screenshot-settings.png)
 
 - **Idioma:** português ou inglês (reinicia o app).
-- **Intervalo entre checagens:** de 1 a 30 segundos.
+- **Intervalo entre checagens:** de 1 a 30 segundos. É a velocidade normal; quando o Discord limita, o app usa um intervalo maior sozinho.
 - **Som** e **notificação do Windows** quando achar um nome.
 - **Procurar nova versão** ao abrir o app.
 - **Webhook do Discord:** recebe uma mensagem no seu servidor sempre que achar um nome.
@@ -156,7 +158,10 @@ Achou um nome livre? Pegue rápido, antes de outra pessoa:
 Não. Ele só checa e avisa. Quem troca o nome é você, no Discord.
 
 **Por que tão devagar?**
-Por causa do limite do Discord (seção 9). Ir mais rápido só faz ele bloquear por mais tempo.
+Por causa do limite do Discord (seção 9). Ir mais rápido só faz ele bloquear por mais tempo. O app ajusta a velocidade sozinho.
+
+**Dá para usar proxy ou token para ir mais rápido?**
+Não. Token de conta é self-bot e pode dar ban; proxy para fugir do limite é burlar a proteção do Discord. O app não faz nenhum dos dois.
 
 **Um nome apareceu como livre, mas o Discord não deixou usar.**
 Alguém pode ter pegado antes de você, ou o nome caiu em alguma regra extra do Discord na hora da troca.

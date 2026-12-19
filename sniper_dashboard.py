@@ -56,7 +56,7 @@ def font(size, weight="normal"):
 # ================= APP =================
 
 APP_NAME = "Discord Sniper 45s"
-APP_VERSION = "1.0.1"
+APP_VERSION = "1.0.2"
 APP_ID = "45s.DiscordSniper"
 
 # Repositório usado para procurar novas versões (Releases do GitHub)
@@ -110,6 +110,14 @@ MAX_LENGTH = 32
 
 MIN_DELAY = 1.0
 MAX_DELAY = 30.0
+
+# Velocidade automática: depois de um rate limit, o intervalo entre checagens
+# dobra (mínimo AUTO_SLOW_MIN, máximo AUTO_SLOW_MAX segundos); depois de
+# AUTO_SPEEDUP_AFTER checagens seguidas sem limite, ele volta a diminuir aos poucos.
+AUTO_SLOW_MIN = 30
+AUTO_SLOW_MAX = 600
+AUTO_SPEEDUP_AFTER = 5
+AUTO_SPEEDUP_FACTOR = 0.7
 
 # Espera depois de um rate limit quando o Discord não diz quanto tempo (segundos)
 DEFAULT_RATE_WAIT = 30
@@ -621,6 +629,8 @@ STRINGS = {
         "blocked_msg": "Blocked: {u} - {r}",
         "rate_wait_live": "Discord limit - next check in {t}. Keep the app open, it continues by itself",
         "waiting_tag": "WAITING",
+        "auto_wait_live": "Auto speed (Discord is limiting): next check in {t}. Keep the app open",
+        "pace_normal": "Discord stopped limiting - back to your normal speed",
         "captcha_msg": "Discord asked for a captcha - search paused. Wait a few minutes, raise the delay and resume",
         "exhausted": "Every possible name for these settings was already checked - try another setting",
         "worker_error": "Worker error: {e}",
@@ -636,7 +646,7 @@ STRINGS = {
         "language": "LANGUAGE",
         "delay": "DELAY BETWEEN CHECKS",
         "delay_value": "{s} s",
-        "delay_hint": "Discord limits checks a lot: going too fast can lock you out for up to 30 min. 5 s or more is safer.",
+        "delay_hint": "Discord limits checks a lot. If it does, the app slows down by itself (up to 1 check every 10 min) and speeds up again later.",
         "sound": "Play a sound when a name is found",
         "notify": "Windows notification when a name is found",
         "toast_title": "Username available!",
@@ -821,6 +831,8 @@ STRINGS = {
         "blocked_msg": "Bloqueado: {u} - {r}",
         "rate_wait_live": "Limite do Discord - próxima checagem em {t}. Deixe o app aberto, ele continua sozinho",
         "waiting_tag": "AGUARDANDO",
+        "auto_wait_live": "Velocidade automática (o Discord está limitando): próxima checagem em {t}. Deixe o app aberto",
+        "pace_normal": "O Discord parou de limitar - voltou para a velocidade normal",
         "captcha_msg": "O Discord pediu captcha - busca pausada. Espere uns minutos, aumente o intervalo e continue",
         "exhausted": "Todos os nomes possíveis com essas configurações já foram checados - tente outra configuração",
         "worker_error": "Erro na busca: {e}",
@@ -836,7 +848,7 @@ STRINGS = {
         "language": "IDIOMA",
         "delay": "INTERVALO ENTRE CHECAGENS",
         "delay_value": "{s} s",
-        "delay_hint": "O Discord limita bastante: rápido demais pode travar as checagens por até 30 min. 5 s ou mais é mais seguro.",
+        "delay_hint": "O Discord limita bastante. Quando ele limitar, o app diminui a velocidade sozinho (até 1 checagem a cada 10 min) e volta a acelerar depois.",
         "sound": "Tocar um som quando achar um nome",
         "notify": "Notificação do Windows quando achar um nome",
         "toast_title": "Username disponível!",
@@ -1024,6 +1036,38 @@ def play_alert():
 CHECK_URL = "https://discord.com/api/v9/unique-username/username-attempt-unauthed"
 
 
+class AutoPace:
+    """Intervalo entre checagens que se ajusta sozinho ao limite do Discord."""
+
+    def __init__(self, base):
+        self.base = base
+        self.delay = base
+        self.ok_streak = 0
+
+    @property
+    def slowed(self):
+        return self.delay > self.base
+
+    def on_limit(self):
+        """Rate limit ou captcha: fica mais devagar. Retorna o novo intervalo."""
+        self.ok_streak = 0
+        self.delay = min(max(self.delay * 2, AUTO_SLOW_MIN), AUTO_SLOW_MAX)
+        return self.delay
+
+    def on_ok(self):
+        """Checagem respondida. Retorna o novo intervalo se mudou, senão None."""
+        if not self.slowed:
+            return None
+        self.ok_streak += 1
+        if self.ok_streak < AUTO_SPEEDUP_AFTER:
+            return None
+        self.ok_streak = 0
+        new_delay = self.delay * AUTO_SPEEDUP_FACTOR
+        # Perto do normal: volta direto para o intervalo escolhido
+        self.delay = self.base if new_delay < self.base * 1.5 else new_delay
+        return self.delay
+
+
 def rate_limit_wait(response):
     """Segundos que o Discord pediu para esperar (resposta 429)."""
 
@@ -1057,6 +1101,7 @@ def search_worker(name_factory=None, usernames_to_check=None, skip_names=()):
     txt_mode = usernames_to_check is not None
     username_iterator = iter(usernames_to_check) if txt_mode else None
     retry_username = None
+    pace = AutoPace(config["delay"])
 
     # Nomes já testados nesta sessão (e os já salvos) não são sorteados de novo
     seen = set(skip_names)
@@ -1096,6 +1141,7 @@ def search_worker(name_factory=None, usernames_to_check=None, skip_names=()):
                 if response.status_code == 429:
                     wait = rate_limit_wait(response)
                     events.put(("rate_limit", username, wait))
+                    events.put(("pace", pace.on_limit()))
                     retry_username = username
 
                     # Espera o tempo pedido pelo Discord, permitindo parar/pausar.
@@ -1111,12 +1157,18 @@ def search_worker(name_factory=None, usernames_to_check=None, skip_names=()):
 
                 if isinstance(data, dict) and data.get("captcha_key"):
                     # O Discord pediu captcha: pausa em vez de insistir
+                    events.put(("pace", pace.on_limit()))
                     pause_event.clear()
                     events.put(("captcha", username))
                     retry_username = username
                     continue
 
                 taken_flag = data.get("taken") if isinstance(data, dict) else None
+
+                if response.status_code in (200, 400):
+                    changed = pace.on_ok()
+                    if changed is not None:
+                        events.put(("pace", changed))
 
                 if response.status_code == 200 and taken_flag is False:
                     events.put(("result", "VALID", username))
@@ -1133,8 +1185,11 @@ def search_worker(name_factory=None, usernames_to_check=None, skip_names=()):
             except (requests.RequestException, ValueError):
                 events.put(("error", username))
 
-            # Intervalo entre verificações (ajustável); STOP interrompe a espera.
-            if stop_event.wait(config["delay"]):
+            # Intervalo entre verificações (o escolhido, ou maior se o Discord
+            # limitou); STOP interrompe a espera.
+            if pace.slowed:
+                events.put(("auto_wait", pace.delay))
+            if stop_event.wait(pace.delay):
                 break
 
     except Exception as exc:
@@ -3167,13 +3222,15 @@ exhausted = False
 
 # Quando o Discord libera de novo (time.time()); 0 = sem espera
 rate_wait_until = 0
+# "rate" = esperando o limite do Discord; "auto" = intervalo da velocidade automática
+wait_kind = "rate"
 
 
 def update_dashboard():
 
     global running, paused, ended_at
     global total, taken, censored, blocked, errors, rate_limits, session_found
-    global pulse_tick, exhausted, rate_wait_until
+    global pulse_tick, exhausted, rate_wait_until, wait_kind
 
     while not events.empty():
 
@@ -3241,6 +3298,17 @@ def update_dashboard():
             rate_limits += 1
             feed_add("RATE_LIMIT", event[1])
             rate_wait_until = time.time() + event[2]
+            wait_kind = "rate"
+
+        elif kind == "auto_wait":
+
+            rate_wait_until = time.time() + event[1]
+            wait_kind = "auto"
+
+        elif kind == "pace":
+
+            if event[1] <= config["delay"]:
+                set_footer(tr("pace_normal"), GREEN)
 
         elif kind == "captcha":
 
@@ -3354,7 +3422,10 @@ def update_dashboard():
         countdown = f"{left // 60:02}:{left % 60:02}"
         target_label.configure(text=f"⏳ {countdown}")
         progress_count.configure(text=tr("waiting_tag"))
-        set_footer(tr("rate_wait_live", t=countdown), AMBER)
+        if wait_kind == "auto":
+            set_footer(tr("auto_wait_live", t=countdown), AMBER)
+        else:
+            set_footer(tr("rate_wait_live", t=countdown), AMBER)
     else:
         source = selected_source()
         if source == "txt":

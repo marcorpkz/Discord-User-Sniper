@@ -56,7 +56,7 @@ To build the `.exe` yourself: `pip install pyinstaller`, then run `build.bat`. T
 
 The app uses the same public check that Discord's sign-up page uses to tell whether a username is taken. **No account, login or token is needed — and the app never asks for one.** It only **checks** availability: when it finds a free name, you change your username yourself in Discord.
 
-Discord limits these checks a lot. After a few quick checks it can ask you to wait (sometimes close to 30 minutes); the app reads the wait time Discord sends, waits, and continues by itself. If Discord asks for a captcha, the search pauses instead of retrying. Checks are spaced 5 seconds apart by default. Please use it responsibly and respect Discord's Terms of Service.
+Discord limits these checks **a lot** — sometimes to one check every few minutes, with longer waits each time the limit is hit. The app shows a countdown while Discord asks it to wait and continues by itself. **Auto speed:** every time Discord limits it, the app doubles the delay between checks (30 s, 1 min, 2 min… up to 10 min), then speeds back up after 5 checks in a row go through. If Discord asks for a captcha, the search pauses instead of retrying. It's meant to run in the background and notify you when it finds a name. Please use it responsibly and respect Discord's Terms of Service.
 
 ![Settings](docs/screenshot-settings.png)
 
@@ -96,4 +96,4 @@ Python · [CustomTkinter](https://github.com/TomSchimansky/CustomTkinter) · Req
 
 **Como funciona:** o app usa a mesma checagem pública da tela de cadastro do Discord. **Não precisa de conta, login nem token — e o app nunca pede.** Ele só **checa** se o nome está livre; quem troca o nome é você, no Discord.
 
-O Discord limita bastante essas checagens: depois de algumas seguidas ele pode pedir para esperar (às vezes quase 30 minutos). O app espera o tempo que o Discord pedir e continua sozinho. Se o Discord pedir captcha, a busca pausa em vez de insistir.
+O Discord limita **muito** essas checagens (às vezes uma a cada poucos minutos). O app mostra uma contagem regressiva enquanto espera e continua sozinho. **Velocidade automática:** a cada limite ele dobra o intervalo (30 s, 1 min, 2 min... até 10 min) e volta a acelerar depois de 5 checagens sem limite. Se o Discord pedir captcha, a busca pausa. A ideia é deixar rodando em segundo plano e receber o aviso quando achar um nome.
