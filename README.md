@@ -1,0 +1,99 @@
+<p align="center">
+  <img src="assets/logo.png" width="120" alt="Discord Sniper 45s logo">
+</p>
+
+<h1 align="center">Discord Sniper 45s</h1>
+
+<p align="center">
+  Find available Discord usernames — random, by pattern, from real words or from your own list.<br>
+  <b>by 45s</b> · <a href="https://www.roblox.com/users/10941553896/profile">@desnorte</a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/marcorpkz/Discord-User-Sniper/releases/latest"><b>⬇ Download for Windows</b></a>
+  &nbsp;·&nbsp;
+  <a href="TUTORIAL.md">📖 Tutorial (PT-BR)</a>
+  &nbsp;·&nbsp;
+  <a href="#português">🇧🇷 Português</a>
+</p>
+
+![Discord Sniper 45s dashboard](docs/screenshot-dashboard.png)
+
+## Features
+
+- **Random Mode:** Usernames from 2 to 32 characters, using letters, numbers, or either with a `_` or `.`. Optional **pronounceable** names (`kavo`, `ribu`). Never checks the same name twice.
+- **Pattern Mode:** Build names from a pattern — `?` any letter, `#` any number, `*` letter or number, `C` consonant, `V` vowel; anything else stays as typed (`CVCV`, `x?x?`, `CVCV##`, `x.CVC`).
+- **Words Mode:** Real words in English, Portuguese or both, with a length range and variations: just the word, word + numbers, `word_1`, `word.1`, or two words together (`abcxyz`, `abc_xyz`, `abc.xyz`).
+- **TXT Mode:** Check your own list (one name per line). Duplicates and names that break Discord's rules are skipped automatically.
+- **Notifications:** Windows notification and sound when a name is found, plus optional **Discord webhook** messages.
+- **Live dashboard:** Live feed of every check (available, taken, blocked with Discord's reason, rate limits), stats and progress.
+- **Settings:** English or Portuguese, delay between checks, sound, notifications and update check — all saved in `config.json`.
+- **Results** are saved automatically to `validos.txt`.
+
+![Words mode](docs/screenshot-palavras.png)
+
+## Download
+
+1. Go to [Releases](https://github.com/marcorpkz/Discord-User-Sniper/releases/latest) and download `Discord Sniper 45s.exe`.
+2. Run it. No installation needed.
+
+Step-by-step guide (in Portuguese): **[TUTORIAL.md](TUTORIAL.md)**.
+
+> Windows Defender or SmartScreen may warn about the `.exe` because it is not code-signed — this is common for apps built with PyInstaller. The full source code is in this repository, so you can also run it with Python (below).
+
+## Run from source
+
+```bash
+git clone https://github.com/marcorpkz/Discord-User-Sniper.git
+cd Discord-User-Sniper
+pip install -r requirements.txt
+python sniper_dashboard.py
+```
+
+To build the `.exe` yourself: `pip install pyinstaller`, then run `build.bat`. The file is created in `dist/`.
+
+## How it works
+
+The app uses the same public check that Discord's sign-up page uses to tell whether a username is taken. **No account, login or token is needed — and the app never asks for one.** It only **checks** availability: when it finds a free name, you change your username yourself in Discord.
+
+Discord limits these checks a lot. After a few quick checks it can ask you to wait (sometimes close to 30 minutes); the app reads the wait time Discord sends, waits, and continues by itself. If Discord asks for a captcha, the search pauses instead of retrying. Checks are spaced 5 seconds apart by default. Please use it responsibly and respect Discord's Terms of Service.
+
+![Settings](docs/screenshot-settings.png)
+
+## Discord username rules
+
+- 2 to 32 characters
+- Lowercase letters, numbers, `_` and `.` only
+- No two dots in a row (`a..b`)
+- Can't contain the word `discord`
+
+## Word Lists
+
+- `words/en.txt`: filtered from [dwyl/english-words](https://github.com/dwyl/english-words) (public domain / Unlicense).
+- `words/pt.txt`: Portuguese word list written for this project.
+
+## Built With
+
+Python · [CustomTkinter](https://github.com/TomSchimansky/CustomTkinter) · Requests · Pillow
+
+## License
+
+[MIT](LICENSE) © 45s
+
+---
+
+## Português
+
+**Discord Sniper 45s** procura usernames disponíveis no Discord — aleatórios, por padrão, a partir de palavras reais ou da sua própria lista.
+
+**[⬇ Baixar para Windows](https://github.com/marcorpkz/Discord-User-Sniper/releases/latest)** · **[📖 Tutorial completo](TUTORIAL.md)**
+
+- **Aleatório:** nomes de 2 a 32 caracteres, com letras, números, ou com `_` ou `.`. Opção de nomes **pronunciáveis**. Nunca checa o mesmo nome duas vezes.
+- **Padrão:** monte o formato do nome — `?` letra, `#` número, `*` letra ou número, `C` consoante, `V` vogal (`CVCV`, `x?x?`, `x.CVC`).
+- **Palavras:** palavras reais em inglês, português ou nas duas, com variações (`abc1`, `abc_1`, `abc.1`, `abc.xyz`...).
+- **Lista TXT:** checa a sua própria lista (um nome por linha).
+- **Avisos:** notificação do Windows, som e mensagem no Discord por **webhook** quando acha um nome.
+
+**Como funciona:** o app usa a mesma checagem pública da tela de cadastro do Discord. **Não precisa de conta, login nem token — e o app nunca pede.** Ele só **checa** se o nome está livre; quem troca o nome é você, no Discord.
+
+O Discord limita bastante essas checagens: depois de algumas seguidas ele pode pedir para esperar (às vezes quase 30 minutos). O app espera o tempo que o Discord pedir e continua sozinho. Se o Discord pedir captcha, a busca pausa em vez de insistir.
