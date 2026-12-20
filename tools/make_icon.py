@@ -1,15 +1,9 @@
-"""Gera o ícone do app (assets/icon.ico, assets/icon.png e assets/logo.png).
-
-Uso: python tools/make_icon.py
-Tamanhos grandes usam a versão escura com mira azul; 32 px ou menos usam
-a versão azul simplificada, que aparece melhor na barra de tarefas.
-"""
 import os
 import math
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 
 S = 1024
-FONT = "C:/Windows/Fonts/seguibl.ttf"  # Segoe UI Black
+FONT = "C:/Windows/Fonts/seguibl.ttf"
 ASSETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets")
 
 

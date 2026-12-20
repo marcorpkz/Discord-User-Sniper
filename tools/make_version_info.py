@@ -1,9 +1,3 @@
-"""Gera o arquivo de versão do Windows usado pelo PyInstaller (build.bat).
-
-Lê APP_NAME e APP_VERSION do sniper_dashboard.py para não precisar
-atualizar a versão em dois lugares.
-"""
-
 import os
 import re
 
