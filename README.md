@@ -27,6 +27,7 @@
 - **TXT Mode:** Check your own list (one name per line). Duplicates and names that break Discord's rules are skipped automatically.
 - **Notifications:** Windows notification and sound when a name is found, plus optional **Discord webhook** messages.
 - **Live dashboard:** Live feed of every check (available, taken, blocked with Discord's reason, rate limits), stats and progress.
+- **Installer & auto-update:** optional installer with a Desktop + Start Menu shortcut and an uninstaller; the app updates itself in one click when a new version is released.
 - **Settings:** English or Portuguese, delay between checks, sound, notifications and update check — all saved in `config.json`.
 - **Results** are saved automatically to `validos.txt`.
 
@@ -34,8 +35,12 @@
 
 ## Download
 
-1. Go to [Releases](https://github.com/marcorpkz/Discord-User-Sniper/releases/latest) and download `Discord Sniper 45s.exe`.
-2. Run it. No installation needed.
+Grab either file from the **[latest release](https://github.com/marcorpkz/Discord-User-Sniper/releases/latest)**:
+
+- **`Discord Sniper 45s Setup.exe`** (recommended) — installer that creates the program folder, a Desktop and Start Menu shortcut, and an uninstaller (it shows up in *Add/remove programs*). Installs per-user, no admin needed.
+- **`Discord Sniper 45s.exe`** — portable version, runs directly without installing.
+
+Either way the app **updates itself**: when a new version is out, an **Update** button appears in the header and installs it in one click, then restarts.
 
 Step-by-step guide (in Portuguese): **[TUTORIAL.md](TUTORIAL.md)**.
 
@@ -93,6 +98,7 @@ Python · [CustomTkinter](https://github.com/TomSchimansky/CustomTkinter) · Req
 - **Palavras:** palavras reais em inglês, português ou nas duas, com variações (`abc1`, `abc_1`, `abc.1`, `abc.xyz`...).
 - **Lista TXT:** checa a sua própria lista (um nome por linha).
 - **Avisos:** notificação do Windows, som e mensagem no Discord por **webhook** quando acha um nome.
+- **Instalador e auto-update:** instalador opcional com atalho na área de trabalho e menu Iniciar, e desinstalador; o app se atualiza sozinho com um clique quando sai versão nova.
 
 **Como funciona:** o app usa a mesma checagem pública da tela de cadastro do Discord. **Não precisa de conta, login nem token — e o app nunca pede.** Ele só **checa** se o nome está livre; quem troca o nome é você, no Discord.
 
