@@ -52,7 +52,7 @@ def font(size, weight="normal"):
 
 
 APP_NAME = "Discord Sniper 45s"
-APP_VERSION = "1.0.3"
+APP_VERSION = "1.0.4"
 APP_ID = "45s.DiscordSniper"
 
 GITHUB_REPO = "marcorpkz/Discord-User-Sniper"
@@ -399,15 +399,140 @@ def check_for_update():
         tag = str(data.get("tag_name") or "")
         url = str(data.get("html_url") or "")
 
-        if (
-            version_tuple(tag)
-            and version_tuple(tag) > version_tuple(APP_VERSION)
-            and url.startswith("https://github.com/")
-        ):
-            events.put(("update", tag.lstrip("vV"), url))
+        if not (version_tuple(tag)
+                and version_tuple(tag) > version_tuple(APP_VERSION)
+                and url.startswith("https://github.com/")):
+            return
+
+        asset = None
+        for a in data.get("assets", []):
+            n = (a.get("name") or "").lower()
+            if n.endswith(".exe") and "setup" not in n and "uninstall" not in n:
+                asset = a
+                break
+        dl = asset.get("browser_download_url", "") if asset else ""
+        size = asset.get("size", 0) if asset else 0
+        if not dl.startswith("https://github.com/"):
+            dl, size = "", 0
+        events.put(("update", tag.lstrip("vV"), url, dl, size))
 
     except (requests.RequestException, ValueError, AttributeError):
         pass
+
+
+UPDATE_DETACHED = 0x08000008
+UPDATE_ERR = globals().get("DANGER") or globals().get("RED") or "#E5565B"
+update_data = {}
+update_refs = {}
+
+_UPD_TXT = {
+    "pt": {"title": "Atualizar o {app}",
+           "body": "Uma nova vers\u00e3o (v{v}) est\u00e1 dispon\u00edvel.\nBaixar e instalar agora? O app reinicia sozinho.",
+           "now": "Atualizar agora", "later": "Depois",
+           "downloading": "Baixando atualiza\u00e7\u00e3o...", "restart": "Pronto! Reiniciando...",
+           "failed": "N\u00e3o consegui atualizar. Abra a p\u00e1gina de download."},
+    "en": {"title": "Update {app}",
+           "body": "A new version (v{v}) is available.\nDownload and install now? The app will restart.",
+           "now": "Update now", "later": "Later",
+           "downloading": "Downloading update...", "restart": "Done! Restarting...",
+           "failed": "Couldn't update. Open the download page."},
+}
+
+
+def _utxt(key, **kw):
+    lang = config.get("language", "pt")
+    s = _UPD_TXT.get(lang, _UPD_TXT["pt"]).get(key, key)
+    return s.format(**kw) if kw else s
+
+
+def updater_download(url, size, progress_cb):
+    cur = sys.executable
+    folder = os.path.dirname(cur)
+    new = os.path.join(folder, "update_new.exe")
+    with requests.get(url, stream=True, timeout=120,
+                      headers={"User-Agent": "Updater45s"}) as r:
+        r.raise_for_status()
+        total = int(r.headers.get("Content-Length") or size or 0)
+        done = 0
+        with open(new, "wb") as f:
+            for chunk in r.iter_content(65536):
+                if chunk:
+                    f.write(chunk)
+                    done += len(chunk)
+                    if total:
+                        progress_cb(done / total)
+    if size and os.path.getsize(new) != size:
+        os.remove(new)
+        raise IOError("download incompleto")
+    bat = os.path.join(folder, "update_apply.bat")
+    with open(bat, "w", encoding="ascii", errors="ignore") as f:
+        f.write("@echo off\r\n")
+        f.write("ping 127.0.0.1 -n 3 >nul\r\n")
+        f.write('move /y "%s" "%s" >nul\r\n' % (new, cur))
+        f.write('start "" "%s"\r\n' % cur)
+        f.write('del "%~f0"\r\n')
+    subprocess.Popen(["cmd", "/c", bat], creationflags=UPDATE_DETACHED)
+
+
+def _run_update():
+    try:
+        updater_download(update_data["url"], update_data["size"],
+                         lambda fr: events.put(("update_progress", fr)))
+        events.put(("update_ready",))
+    except Exception as exc:
+        events.put(("update_fail", str(exc)))
+
+
+def open_update():
+    if not update_data.get("url"):
+        webbrowser.open(update_data.get("html", ""))
+        return
+    ACC = globals().get("ACCENT") or globals().get("RED") or "#5865F2"
+    ACC_H = globals().get("ACCENT_HOVER") or globals().get("RED_HOVER") or ACC
+    win = ctk.CTkToplevel(app, fg_color=BG)
+    win.title(_utxt("title", app=APP_NAME))
+    win.geometry("460x270")
+    win.resizable(False, False)
+    win.transient(app)
+    win.grab_set()
+    if os.path.exists(ICON_ICO):
+        win.after(200, lambda: win.iconbitmap(ICON_ICO))
+    frame = ctk.CTkFrame(win, fg_color="transparent")
+    frame.pack(fill="both", expand=True, padx=26, pady=24)
+    ctk.CTkLabel(frame, text=_utxt("title", app=APP_NAME), text_color=WHITE,
+                 font=font(17, "bold")).pack(anchor="w")
+    ctk.CTkLabel(frame, text=_utxt("body", v=update_data["version"]),
+                 text_color=MUTED, font=font(12), justify="left").pack(
+        anchor="w", pady=(10, 14))
+    bar = ctk.CTkProgressBar(frame, progress_color=ACC, fg_color=FIELD, height=10)
+    bar.set(0)
+    status = ctk.CTkLabel(frame, text="", text_color=DIM, font=font(11), anchor="w")
+    buttons = ctk.CTkFrame(frame, fg_color="transparent")
+    buttons.pack(fill="x", side="bottom")
+
+    def start():
+        if not getattr(sys, "frozen", False):
+            webbrowser.open(update_data.get("html", ""))
+            win.destroy()
+            return
+        go.configure(state="disabled", text=_utxt("downloading"))
+        later.configure(state="disabled")
+        bar.pack(fill="x", pady=(6, 6))
+        status.pack(anchor="w")
+        update_refs["bar"] = bar
+        update_refs["status"] = status
+        import threading as _t
+        _t.Thread(target=_run_update, daemon=True).start()
+
+    go = ctk.CTkButton(buttons, text=_utxt("now"), command=start, height=40,
+                       corner_radius=10, fg_color=ACC, hover_color=ACC_H,
+                       text_color="#FFFFFF", font=font(13, "bold"), width=160)
+    go.pack(side="right")
+    later = ctk.CTkButton(buttons, text=_utxt("later"), command=win.destroy,
+                          height=40, width=110, corner_radius=10, fg_color=FIELD,
+                          hover_color=FIELD_HOVER, text_color=WHITE, border_width=1,
+                          border_color=BORDER, font=font(13, "bold"))
+    later.pack(side="right", padx=(0, 10))
 
 
 STRINGS = {
@@ -3169,7 +3294,39 @@ def update_dashboard():
                     )
 
         elif kind == "update":
-            show_update(event[1], event[2])
+            show_update(event[1], event[2], event[3] if len(event) > 3 else "",
+                        event[4] if len(event) > 4 else 0)
+
+        elif kind == "update_progress":
+            _bar = update_refs.get("bar")
+            if _bar is not None:
+                try:
+                    _bar.set(event[1])
+                    update_refs["status"].configure(text=f"{int(event[1] * 100)}%")
+                except tk.TclError:
+                    pass
+
+        elif kind == "update_ready":
+            _st = update_refs.get("status")
+            if _st is not None:
+                try:
+                    _st.configure(text=_utxt("restart"))
+                except tk.TclError:
+                    pass
+            try:
+                save_ui_config()
+            except Exception:
+                pass
+            app.after(500, lambda: os._exit(0))
+
+        elif kind == "update_fail":
+            webbrowser.open(update_data.get("html", ""))
+            _st = update_refs.get("status")
+            if _st is not None:
+                try:
+                    _st.configure(text=_utxt("failed"), text_color=UPDATE_ERR)
+                except tk.TclError:
+                    pass
 
         elif kind == "worker_error":
             set_footer(tr("worker_error", e=event[1]), DANGER)
@@ -3281,13 +3438,11 @@ def update_dashboard():
     app.after(200, update_dashboard)
 
 
-def show_update(version, url):
-    global update_url
-
-    update_url = url
+def show_update(version, url, dl="", size=0):
+    update_data.update(version=version, html=url, url=dl, size=size)
     update_button.configure(
         text=tr("update_available", v=version),
-        command=lambda: webbrowser.open(update_url)
+        command=open_update
     )
     update_button.grid(row=0, column=1, rowspan=2, sticky="e", padx=(0, 10))
 
