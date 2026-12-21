@@ -52,7 +52,7 @@ def font(size, weight="normal"):
 
 
 APP_NAME = "Discord Sniper 45s"
-APP_VERSION = "1.0.4"
+APP_VERSION = "1.0.5"
 APP_ID = "45s.DiscordSniper"
 
 GITHUB_REPO = "marcorpkz/Discord-User-Sniper"
