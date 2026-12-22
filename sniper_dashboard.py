@@ -52,7 +52,7 @@ def font(size, weight="normal"):
 
 
 APP_NAME = "Discord Sniper 45s"
-APP_VERSION = "1.0.5"
+APP_VERSION = "1.0.6"
 APP_ID = "45s.DiscordSniper"
 
 GITHUB_REPO = "marcorpkz/Discord-User-Sniper"
@@ -1269,6 +1269,12 @@ def send_webhook(url, title, description, event_kind):
             "timestamp": datetime.now(timezone.utc).isoformat(),
         }],
     }
+
+    # marca @everyone so quando acha um nome, pra gerar push no celular
+    # (allowed_mentions e necessario pro Discord de fato disparar a mencao)
+    if event_kind == "webhook_found":
+        payload["content"] = "@everyone"
+        payload["allowed_mentions"] = {"parse": ["everyone"]}
 
     try:
         response = requests.post(url, json=payload, timeout=10)
